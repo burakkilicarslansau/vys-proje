@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Koltuk Seçimi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+    <!-- Üst Gezinme Menüsü -->
+    <nav class="bg-slate-900 text-white shadow mb-6">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <a href="index.html" class="text-lg font-bold">Otobüs Bilet Sistemi</a>
+            <div class="flex gap-2 text-sm">
+                <a href="index.html" class="bg-blue-600 text-white px-3 py-1.5 rounded font-medium">Sefer Ara</a>
+                <a href="biletler.html" class="text-slate-300 hover:bg-slate-800 px-3 py-1.5 rounded">Biletler & İptal</a>
+                <a href="yonetim.html" class="text-slate-300 hover:bg-slate-800 px-3 py-1.5 rounded">Yönetim</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4 pb-12">
+        <!-- Sefer Özet Başlığı -->
+        <div class="bg-white rounded-lg shadow p-6 mb-6 flex flex-wrap justify-between items-center gap-4">
+            <div id="seferBaslik">Yükleniyor...</div>
+            <a href="index.html" class="text-sm text-blue-600 hover:underline">← Sefer Aramaya Dön</a>
+        </div>
+
+        <!-- İşlem Bildirim Kutuları -->
+        <div id="basariKutusu" class="hidden bg-emerald-100 border border-emerald-300 text-emerald-800 px-4 py-3 rounded mb-6"></div>
+        <div id="hataKutusu" class="hidden bg-red-100 border border-red-300 text-red-800 px-4 py-3 rounded mb-6"></div>
+
+        <form id="biletForm" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Sol Panel: Otobüs Koltuk Planı ve Renk Göstergesi -->
+            <div class="lg:col-span-2 bg-white rounded-lg shadow p-6">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <h2 class="text-lg font-semibold">
+                        Otobüs Koltuk Planı
+                        <span class="text-sm font-normal text-slate-500">(Boş: <span id="koltukSayisi">0</span>)</span>
+                    </h2>
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded border border-slate-300 bg-white inline-block"></span> Boş</span>
+                        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded border-2 border-emerald-600 bg-emerald-100 inline-block"></span> Seçili</span>
+                        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded border border-rose-300 bg-rose-100 inline-block"></span> Dolu (Kadın)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded border border-sky-300 bg-sky-100 inline-block"></span> Dolu (Erkek)</span>
+                    </div>
+                </div>
+
+                <!-- Yatay Otobüs Şeması -->
+                <div class="overflow-x-auto pb-2">
+                    <div class="inline-flex items-stretch bg-slate-50 border-2 border-slate-300 rounded-l-[3rem] rounded-r-2xl p-4 gap-4 min-w-fit">
+                        <!-- Ön Bölüm / Direksiyon -->
+                        <div class="flex flex-col justify-between items-center border-r-2 border-dashed border-slate-300 pr-4 py-1 w-14 shrink-0">
+                            <div class="w-10 h-10 rounded-full border-2 border-slate-400 flex items-center justify-center text-slate-400" title="Şoför (Sol Taraf)">
+                                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <circle cx="12" cy="12" r="2"/>
+                                    <path d="M12 14v7M4 9l6 3M20 9l-6 3"/>
+                                </svg>
+                            </div>
+                            <span class="text-[10px] font-semibold tracking-widest text-slate-400 uppercase [writing-mode:vertical-rl] rotate-180">ÖN</span>
+                            <div class="text-[10px] text-slate-400">Kapı</div>
+                        </div>
+
+                        <!-- Koltuk Matrisi -->
+                        <div id="otobusGrid" class="flex flex-col gap-2"></div>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-500 mt-3">
+                    Dolu koltukların üzerine gelerek yolcu bilgilerini görebilir, boş koltuklara tıklayarak seçim yapabilirsiniz.
+                </p>
+            </div>
+
+            <!-- Rezervasyon ve Bilet Oluşturma Formu -->
+            <div class="bg-white rounded-lg shadow p-6 h-fit space-y-4">
+                <h2 class="text-lg font-semibold">Rezervasyon & Bilet Oluştur</h2>
+
+                <div id="seciliKoltukBilgi" class="bg-slate-50 border border-slate-200 rounded px-3 py-2 text-sm text-slate-500">
+                    Lütfen otobüs planından bir koltuk seçiniz.
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-1">Yolcu</label>
+                    <select id="yolcuId" required class="w-full border rounded px-3 py-2 bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Satış Kanalı / Gişe Görevlisi</label>
+                    <select id="giseId" class="w-full border rounded px-3 py-2 bg-white"></select>
+                </div>
+                <button type="submit" id="olusturBtn"
+                        class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 text-white font-medium py-2 px-4 rounded">
+                    Bilet Oluştur
+                </button>
+            </div>
+        </form>
+    </main>
+
+    <!-- Hover Bilgi Kartı -->
+    <div id="koltukTooltip" class="hidden fixed z-50 pointer-events-none bg-slate-900 text-white text-xs rounded-lg shadow-xl px-3 py-2.5 max-w-xs border border-slate-700"></div>
+
+    <script>
+        // Metinlerdeki özel HTML karakterlerini kaçırır
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        // Sefer ID'sini al ve koltuk detaylarını ID bazlı önbellekte tut
+        const seferId = new URLSearchParams(location.search).get('sefer_id');
+        const tooltipEl = document.getElementById('koltukTooltip');
+        let koltukMapById = new Map();
+
+        // Koltuğun üzerine gelindiğinde doluysa yolcu, boşsa yan koltuk bilgisini kartta gösterir
+        function tooltipGoster(e, koltukId) {
+            const k = koltukMapById.get(koltukId);
+            if (!k) return;
+
+            if (k.bilet_id) {
+                const cins = k.yolcu_cinsiyet === 'K' ? 'Kadın (K)' : 'Erkek (E)';
+                const renk = k.yolcu_cinsiyet === 'K' ? 'text-rose-300' : 'text-sky-300';
+                tooltipEl.innerHTML = `
+                    <div class="font-bold text-sm border-b border-slate-700 pb-1 mb-1.5 flex items-center justify-between gap-4">
+                        <span>Koltuk ${esc(k.koltuk_no)}</span>
+                        <span class="${renk}">${cins}</span>
+                    </div>
+                    <div class="space-y-0.5">
+                        <div><span class="text-slate-400">Yolcu:</span> <strong>${esc(k.yolcu_ad)} ${esc(k.yolcu_soyad)}</strong></div>
+                        <div><span class="text-slate-400">Bilet / Rez:</span> #${k.bilet_id} / #${k.rezervasyon_id} (${esc(k.bilet_durum)})</div>
+                        <div><span class="text-slate-400">Telefon:</span> ${esc(k.yolcu_telefon)}</div>
+                        <div><span class="text-slate-400">E-posta:</span> ${esc(k.yolcu_eposta)}</div>
+                    </div>`;
+            } else {
+                const yan = k.yan_koltuk_cinsiyet === 'K'
+                    ? '<span class="text-rose-300 font-medium">Kadın (K)</span>'
+                    : k.yan_koltuk_cinsiyet === 'E'
+                        ? '<span class="text-sky-300 font-medium">Erkek (E)</span>'
+                        : '<span class="text-emerald-300">Boş</span>';
+                tooltipEl.innerHTML = `
+                    <div class="font-bold text-sm border-b border-slate-700 pb-1 mb-1">Koltuk ${esc(k.koltuk_no)} (Müsait)</div>
+                    <div class="text-slate-300">Sıra ${k.sira_no} · ${esc(k.blok)} · ${esc(k.konum)}</div>
+                    <div class="mt-1"><span class="text-slate-400">Yan Koltuk:</span> ${yan}</div>`;
+            }
+
+            tooltipEl.classList.remove('hidden');
+            tooltipKonumla(e);
+        }
+
+        // Bilgi kartını imleci takip edecek ve ekran sınırlarından taşmayacak şekilde konumlar
+        function tooltipKonumla(e) {
+            const pad = 14;
+            let x = e.clientX + pad;
+            let y = e.clientY + pad;
+            const rect = tooltipEl.getBoundingClientRect();
+            if (x + rect.width > window.innerWidth - 10) x = e.clientX - rect.width - pad;
+            if (y + rect.height > window.innerHeight - 10) y = e.clientY - rect.height - pad;
+            tooltipEl.style.left = `${x}px`;
+            tooltipEl.style.top = `${y}px`;
+        }
+
+        // İmleç koltuktan ayrıldığında bilgi kartını gizler
+        function tooltipGizle() {
+            tooltipEl.classList.add('hidden');
+        }
+
+        // Seçilen koltuğun sıra, konum ve yan koltuk özetini sağ panelde günceller
+        function secimGuncelle(koltukId) {
+            const k = koltukMapById.get(koltukId);
+            const kutu = document.getElementById('seciliKoltukBilgi');
+            if (!k) return;
+            const yanTxt = k.yan_koltuk_cinsiyet === 'K' ? 'Yan: Kadın (K)'
+                : k.yan_koltuk_cinsiyet === 'E' ? 'Yan: Erkek (E)' : 'Yan: Boş';
+            kutu.className = 'bg-emerald-50 border border-emerald-300 rounded px-3 py-2 text-sm text-emerald-900';
+            kutu.innerHTML = `<strong>Seçili Koltuk: ${esc(k.koltuk_no)}</strong><div class="text-xs mt-0.5">Sıra ${k.sira_no} · ${esc(k.blok)} · ${esc(k.konum)} · ${yanTxt}</div>`;
+        }
+
+        // Tek bir koltuk hücresi için (boşluk, cinsiyete göre dolu veya seçilebilir radio) HTML üretir
+        function koltukHucreHtml(k) {
+            if (!k) {
+                // Olmayan koltuk (örn. 1B yok) için tam 1 koltukluk boşluk
+                return '<div class="w-12 h-11 shrink-0" aria-hidden="true"></div>';
+            }
+
+            const hoverEvents = `onmouseenter="tooltipGoster(event, ${k.koltuk_id})" onmousemove="tooltipKonumla(event)" onmouseleave="tooltipGizle()"`;
+
+            // Dolu koltuk
+            if (k.bilet_id) {
+                const kadin = k.yolcu_cinsiyet === 'K';
+                const stil = kadin
+                    ? 'bg-rose-100 border-rose-300 text-rose-800'
+                    : 'bg-sky-100 border-sky-300 text-sky-800';
+                const yaslanma = kadin ? 'bg-rose-300' : 'bg-sky-300';
+                return `
+                    <div ${hoverEvents}
+                         class="relative w-12 h-11 shrink-0 rounded-lg border ${stil} flex items-center justify-center font-semibold text-sm cursor-help select-none">
+                        <span class="pr-1">${esc(k.koltuk_no)}</span>
+                        <span class="absolute right-0.5 top-1.5 bottom-1.5 w-1.5 rounded-full ${yaslanma}"></span>
+                    </div>`;
+            }
+
+            // Boş koltuk (seçilebilir)
+            return `
+                <label ${hoverEvents} class="relative w-12 h-11 shrink-0 cursor-pointer select-none">
+                    <input type="radio" name="koltuk_id" value="${k.koltuk_id}" required
+                           onchange="secimGuncelle(${k.koltuk_id})" class="sr-only peer">
+                    <div class="w-full h-full rounded-lg border border-slate-300 bg-white text-slate-700
+                                hover:border-blue-500 hover:bg-blue-50
+                                peer-checked:border-2 peer-checked:border-emerald-600 peer-checked:bg-emerald-100 peer-checked:text-emerald-900
+                                flex items-center justify-center font-semibold text-sm transition">
+                        <span class="pr-1">${esc(k.koltuk_no)}</span>
+                        <span class="absolute right-0.5 top-1.5 bottom-1.5 w-1.5 rounded-full bg-slate-200 peer-checked:bg-emerald-500"></span>
+                    </div>
+                </label>`;
+        }
+
+        // Otobüs modelinin koltuk düzenine göre (2+1 veya 2+2) yatay koltuk matrisini çizer
+        function otobusCiz(tumKoltuklar, bosKoltuklar) {
+            const bosMap = new Map(bosKoltuklar.map(b => [Number(b.koltuk_id), b]));
+            koltukMapById = new Map();
+
+            const gridMap = new Map();
+            let maxSira = 0;
+
+            for (const raw of tumKoltuklar) {
+                const id = Number(raw.koltuk_id);
+                const bosBilgi = bosMap.get(id);
+                const k = {
+                    ...raw,
+                    koltuk_id: id,
+                    sira_no: Number(raw.sira_no),
+                    yan_koltuk_cinsiyet: bosBilgi ? bosBilgi.yan_koltuk_cinsiyet : null
+                };
+                koltukMapById.set(id, k);
+                if (k.sira_no > maxSira) maxSira = k.sira_no;
+                gridMap.set(`${k.sira_no}|${k.blok}|${k.konum}`, k);
+            }
+
+            const siralar = Array.from({ length: maxSira }, (_, i) => i + 1);
+
+            const tumSatirlar = [
+                { blok: 'SOL', konum: 'PENCERE', varsayilan: 'A' },
+                { blok: 'SOL', konum: 'KORIDOR', varsayilan: 'B' },
+                { koridor: true },
+                { blok: 'SAG', konum: 'KORIDOR', varsayilan: 'C' },
+                { blok: 'SAG', konum: 'PENCERE', varsayilan: 'D' },
+            ];
+
+            // Otobüs modelinde hiç koltuğu olmayan satırları kaldır
+            const satirTanimi = tumSatirlar.filter(satir =>
+                satir.koridor || tumKoltuklar.some(k => k.blok === satir.blok && k.konum === satir.konum)
+            );
+
+            const html = satirTanimi.map(satir => {
+                if (satir.koridor) {
+                    return `
+                        <div class="h-7 flex items-center pl-6">
+                            <div class="w-full border-t border-b border-dashed border-slate-200 text-[10px] tracking-[0.35em] text-slate-400 text-center py-0.5 uppercase">
+                                Koridor
+                            </div>
+                        </div>`;
+                }
+
+                const ornek = tumKoltuklar.find(k => k.blok === satir.blok && k.konum === satir.konum);
+                const etiket = ornek ? (ornek.koltuk_no.replace(/^\d+/, '') || satir.varsayilan) : satir.varsayilan;
+
+                const hucreler = siralar
+                    .map(sira => koltukHucreHtml(gridMap.get(`${sira}|${satir.blok}|${satir.konum}`)))
+                    .join('');
+
+                return `
+                    <div class="flex items-center gap-2">
+                        <span class="w-4 text-[11px] font-bold text-slate-400 text-center shrink-0">${esc(etiket)}</span>
+                        ${hucreler}
+                    </div>`;
+            }).join('');
+
+            const siraBaslik = `
+                <div class="flex items-center gap-2 pt-1">
+                    <span class="w-4 shrink-0"></span>
+                    ${siralar.map(s => `<div class="w-12 text-center text-[10px] font-medium text-slate-400 shrink-0">Sıra ${s}</div>`).join('')}
+                </div>`;
+
+            document.getElementById('otobusGrid').innerHTML = html + siraBaslik;
+        }
+
+        // Sefer detayını, koltuk durumlarını, yolcu ve gişe görevlisi listelerini yükler
+        async function sayfayiYukle() {
+            if (!seferId) { location.href = 'index.html'; return; }
+
+            const res = await fetch(`api.php?islem=sefer_detay&sefer_id=${encodeURIComponent(seferId)}`);
+            const json = await res.json();
+
+            if (!json.ok) {
+                document.getElementById('hataKutusu').textContent = json.hata;
+                document.getElementById('hataKutusu').classList.remove('hidden');
+                return;
+            }
+
+            const s = json.sefer;
+            document.getElementById('seferBaslik').innerHTML = `
+                <h1 class="text-xl font-bold">${esc(s.kod)} — ${esc(s.guzergah_ad)}</h1>
+                <p class="text-sm text-slate-600 mt-1">
+                    Kalkış: <strong>${esc(s.kalkis_zamani)}</strong> |
+                    Otobüs: ${esc(s.plaka)} (${esc(s.marka)} ${esc(s.model)}) |
+                    Ücret: <strong>${Number(s.ucret).toFixed(2)} TL</strong>
+                </p>`;
+
+            document.getElementById('koltukSayisi').textContent = json.koltuklar.length;
+            document.getElementById('olusturBtn').disabled = json.koltuklar.length === 0;
+
+            otobusCiz(json.tum_koltuklar, json.koltuklar);
+
+            document.getElementById('yolcuId').innerHTML = '<option value="">Yolcu Seçiniz</option>' +
+                json.yolcular.map(y => `<option value="${y.kisi_id}">${esc(y.ad)} ${esc(y.soyad)} (${esc(y.cinsiyet)})</option>`).join('');
+
+            document.getElementById('giseId').innerHTML = '<option value="">Online (Gişe Görevlisi Yok)</option>' +
+                json.gorevliler.map(g => `<option value="${g.personel_id}">Gişe: ${esc(g.ad)} ${esc(g.soyad)}</option>`).join('');
+        }
+
+        // Bilet oluşturma formunu API'ye gönderir, sonucu gösterir ve koltuk planını yeniler
+        document.getElementById('biletForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const basari = document.getElementById('basariKutusu');
+            const hata = document.getElementById('hataKutusu');
+            basari.classList.add('hidden');
+            hata.classList.add('hidden');
+
+            const seciliKoltuk = document.querySelector('input[name="koltuk_id"]:checked');
+            const res = await fetch('api.php?islem=bilet_olustur', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sefer_id: Number(seferId),
+                    koltuk_id: seciliKoltuk ? Number(seciliKoltuk.value) : 0,
+                    yolcu_id: Number(document.getElementById('yolcuId').value),
+                    gise_gorevlisi_id: document.getElementById('giseId').value || null
+                })
+            });
+            const json = await res.json();
+
+            if (!json.ok) {
+                hata.textContent = 'İşlem Engellendi: ' + json.hata;
+                hata.classList.remove('hidden');
+                return;
+            }
+
+            const v = json.veri;
+            basari.innerHTML = `Rezervasyon (#${v.olusan_rezervasyon_id}) ve Bilet (#${v.olusan_bilet_id}) oluşturuldu. Tutar: ${Number(v.bilet_fiyati).toFixed(2)} TL — <a href="biletler.html" class="underline font-semibold">Biletlere Git →</a>`;
+            basari.classList.remove('hidden');
+            document.getElementById('seciliKoltukBilgi').className = 'bg-slate-50 border border-slate-200 rounded px-3 py-2 text-sm text-slate-500';
+            document.getElementById('seciliKoltukBilgi').textContent = 'Lütfen otobüs planından bir koltuk seçiniz.';
+            // İlk açılışta sayfa verilerini yükle
+        sayfayiYukle();
+        });
+
+        // İlk açılışta sayfa verilerini yükle
+        sayfayiYukle();
+    </script>
+</body>
+</html>

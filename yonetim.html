@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yönetim Paneli</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+    <!-- Üst Gezinme Menüsü -->
+    <nav class="bg-slate-900 text-white shadow mb-6">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <a href="index.html" class="text-lg font-bold">Otobüs Bilet Sistemi</a>
+            <div class="flex gap-2 text-sm">
+                <a href="index.html" class="text-slate-300 hover:bg-slate-800 px-3 py-1.5 rounded">Sefer Ara</a>
+                <a href="biletler.html" class="text-slate-300 hover:bg-slate-800 px-3 py-1.5 rounded">Biletler & İptal</a>
+                <a href="yonetim.html" class="bg-blue-600 text-white px-3 py-1.5 rounded font-medium">Yönetim</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4 pb-12">
+        <!-- Sekme Geçiş Butonları -->
+        <div class="flex flex-wrap gap-2 mb-6">
+            <button id="btnTabSefer"    onclick="sekmeAc('sefer')"    class="px-4 py-2 rounded font-medium text-sm bg-blue-600 text-white">Sefer Yönetimi</button>
+            <button id="btnTabGuzergah" onclick="sekmeAc('guzergah')" class="px-4 py-2 rounded font-medium text-sm bg-white text-slate-700 shadow">Güzergâh Yönetimi</button>
+            <button id="btnTabOtobus"   onclick="sekmeAc('otobus')"   class="px-4 py-2 rounded font-medium text-sm bg-white text-slate-700 shadow">Otobüs Yönetimi</button>
+            <button id="btnTabYolcu"    onclick="sekmeAc('yolcu')"    class="px-4 py-2 rounded font-medium text-sm bg-white text-slate-700 shadow">Yolcu Yönetimi</button>
+        </div>
+
+        <!-- İşlem Bildirim Kutuları -->
+        <div id="basariKutusu" class="hidden bg-emerald-100 border border-emerald-300 text-emerald-800 px-4 py-3 rounded mb-6"></div>
+        <div id="hataKutusu" class="hidden bg-red-100 border border-red-300 text-red-800 px-4 py-3 rounded mb-6"></div>
+
+        <!-- 1. SEFER SEKMESİ -->
+        <section id="secSefer">
+            <div class="bg-white rounded-lg shadow p-6 mb-6">
+                <h2 id="seferFormBaslik" class="text-lg font-bold mb-4">Yeni Sefer Ekle</h2>
+                <form id="seferForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <input type="hidden" id="s_id">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Güzergâh</label>
+                        <select id="s_guzergah" required class="w-full border rounded px-3 py-2 bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Otobüs</label>
+                        <select id="s_otobus" required class="w-full border rounded px-3 py-2 bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Ücret (TL)</label>
+                        <input type="number" id="s_ucret" step="0.01" min="1" value="650.00" required class="w-full border rounded px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Kalkış Zamanı</label>
+                        <input type="datetime-local" id="s_kalkis" value="2026-12-21T09:00" required class="w-full border rounded px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Varış Zamanı</label>
+                        <input type="datetime-local" id="s_varis" value="2026-12-21T15:00" required class="w-full border rounded px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Durum</label>
+                        <select id="s_durum" required class="w-full border rounded px-3 py-2 bg-white">
+                            <option value="PLANLANDI">PLANLANDI</option>
+                            <option value="TAMAMLANDI">TAMAMLANDI</option>
+                            <option value="IPTAL">IPTAL</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-3 flex gap-2">
+                        <button type="submit" id="seferKaydetBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium">Sefer Ekle</button>
+                        <button type="button" id="seferIptalBtn" onclick="seferFormSifirla()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-2 rounded text-sm">İptal</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-lg shadow overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 border-b text-slate-600 uppercase text-xs">
+                        <tr>
+                            <th class="px-4 py-3">ID</th>
+                            <th class="px-4 py-3">Güzergâh</th>
+                            <th class="px-4 py-3">Otobüs</th>
+                            <th class="px-4 py-3">Kalkış / Varış</th>
+                            <th class="px-4 py-3">Durum</th>
+                            <th class="px-4 py-3">Ücret</th>
+                            <th class="px-4 py-3 text-right">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="seferGovde" class="divide-y"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 2. GÜZERGÂH SEKMESİ -->
+        <section id="secGuzergah" class="hidden">
+            <div class="bg-white rounded-lg shadow p-6 mb-6">
+                <h2 id="guzergahFormBaslik" class="text-lg font-bold mb-4">Yeni Güzergâh Ekle</h2>
+                <form id="guzergahForm" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <input type="hidden" id="g_id">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Güzergâh Kodu</label>
+                        <input type="text" id="g_kod" placeholder="Örn: ZON-IST" required class="w-full border rounded px-3 py-2 uppercase">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium mb-1">Güzergâh Adı</label>
+                        <input type="text" id="g_ad" placeholder="Örn: Zonguldak - Düzce - Sakarya - İstanbul" required class="w-full border rounded px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Toplam Süre (Dakika)</label>
+                        <input type="number" id="g_sure" min="15" value="240" required class="w-full border rounded px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Kalkış Şehri</label>
+                        <select id="g_kalkis" required class="w-full border rounded px-3 py-2 bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">1. Ara Durak (Opsiyonel)</label>
+                        <select id="g_ara1" class="w-full border rounded px-3 py-2 bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">2. Ara Durak (Opsiyonel)</label>
+                        <select id="g_ara2" class="w-full border rounded px-3 py-2 bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Varış Şehri</label>
+                        <select id="g_varis" required class="w-full border rounded px-3 py-2 bg-white"></select>
+                    </div>
+                    <div class="md:col-span-4 flex gap-2">
+                        <button type="submit" id="guzergahKaydetBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium">Güzergâh Ekle</button>
+                        <button type="button" id="guzergahIptalBtn" onclick="guzergahFormSifirla()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-2 rounded text-sm">İptal</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-lg shadow overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 border-b text-slate-600 uppercase text-xs">
+                        <tr>
+                            <th class="px-4 py-3">Kod</th>
+                            <th class="px-4 py-3">Güzergâh Adı</th>
+                            <th class="px-4 py-3">Durak Sırası</th>
+                            <th class="px-4 py-3">Durak</th>
+                            <th class="px-4 py-3">Süre</th>
+                            <th class="px-4 py-3 text-right">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="guzergahGovde" class="divide-y"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 3. OTOBÜS SEKMESİ -->
+        <section id="secOtobus" class="hidden">
+            <div class="bg-white rounded-lg shadow p-6 mb-6">
+                <h2 id="otobusFormBaslik" class="text-lg font-bold mb-4">Yeni Otobüs Ekle</h2>
+                <form id="otobusForm" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <input type="hidden" id="o_id">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Otobüs Modeli</label>
+                        <select id="o_model" required class="w-full border rounded px-3 py-2 bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Plaka</label>
+                        <input type="text" id="o_plaka" placeholder="Örn: 67 ZON 006" required class="w-full border rounded px-3 py-2 uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Model Yılı</label>
+                        <input type="number" id="o_yil" min="2000" max="2030" value="2025" required class="w-full border rounded px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Durum</label>
+                        <select id="o_durum" required class="w-full border rounded px-3 py-2 bg-white">
+                            <option value="AKTIF">AKTIF</option>
+                            <option value="BAKIMDA">BAKIMDA</option>
+                            <option value="PASIF">PASIF</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-4 flex gap-2">
+                        <button type="submit" id="otobusKaydetBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium">Otobüs Ekle</button>
+                        <button type="button" id="otobusIptalBtn" onclick="otobusFormSifirla()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-2 rounded text-sm">İptal</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-lg shadow overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 border-b text-slate-600 uppercase text-xs">
+                        <tr>
+                            <th class="px-4 py-3">Plaka</th>
+                            <th class="px-4 py-3">Marka / Model</th>
+                            <th class="px-4 py-3">Koltuk</th>
+                            <th class="px-4 py-3">Yıl</th>
+                            <th class="px-4 py-3">Durum</th>
+                            <th class="px-4 py-3 text-right">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="otobusGovde" class="divide-y"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 4. YOLCU SEKMESİ -->
+        <section id="secYolcu" class="hidden">
+            <div class="bg-white rounded-lg shadow p-6 mb-6">
+                <h2 id="yolcuFormBaslik" class="text-lg font-bold mb-4">Yeni Yolcu Ekle</h2>
+                <form id="yolcuForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <input type="hidden" id="y_id">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">TC Kimlik No</label>
+                        <input type="text" id="y_tc" maxlength="11" required class="w-full border rounded px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Ad</label>
+                        <input type="text" id="y_ad" required class="w-full border rounded px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Soyad</label>
+                        <input type="text" id="y_soyad" required class="w-full border rounded px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">E-posta</label>
+                        <input type="email" id="y_eposta" required class="w-full border rounded px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Telefon</label>
+                        <input type="text" id="y_tel" required class="w-full border rounded px-3 py-2">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Cinsiyet</label>
+                            <select id="y_cinsiyet" required class="w-full border rounded px-3 py-2 bg-white">
+                                <option value="K">Kadın (K)</option>
+                                <option value="E">Erkek (E)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Doğum Tarihi</label>
+                            <input type="date" id="y_dogum" value="1995-01-01" required class="w-full border rounded px-3 py-2">
+                        </div>
+                    </div>
+                    <div class="md:col-span-3 flex gap-2">
+                        <button type="submit" id="yolcuKaydetBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium">Yolcu Ekle</button>
+                        <button type="button" id="yolcuIptalBtn" onclick="yolcuFormSifirla()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-2 rounded text-sm">İptal</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-lg shadow overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 border-b text-slate-600 uppercase text-xs">
+                        <tr>
+                            <th class="px-4 py-3">TC No</th>
+                            <th class="px-4 py-3">Ad Soyad</th>
+                            <th class="px-4 py-3">Cinsiyet</th>
+                            <th class="px-4 py-3">E-posta / Telefon</th>
+                            <th class="px-4 py-3 text-right">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="yolcuGovde" class="divide-y"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Metinlerdeki özel HTML karakterlerini kaçırır
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        // Form doldurmak için son yüklenen liste verilerini tutar
+        let seferCache = [], guzergahCache = [], otobusCache = [], yolcuCache = [];
+
+        // Mesaj kutularını günceller, metin boşsa her ikisini gizler
+        function mesajGoster(tip, metin) {
+            const b = document.getElementById('basariKutusu');
+            const h = document.getElementById('hataKutusu');
+            b.classList.add('hidden');
+            h.classList.add('hidden');
+            if (!metin) return;
+            const hedef = tip === 'ok' ? b : h;
+            hedef.textContent = metin;
+            hedef.classList.remove('hidden');
+        }
+
+        // Yönetim sekmesini görünür kılar ve ilgili verileri API'den yükler
+        function sekmeAc(tab) {
+            mesajGoster(null, '');
+            const sekmeler = [
+                ['sefer',    'secSefer',    'btnTabSefer',    seferleriYukle],
+                ['guzergah', 'secGuzergah', 'btnTabGuzergah', guzergahlariYukle],
+                ['otobus',   'secOtobus',   'btnTabOtobus',   otobusleriYukle],
+                ['yolcu',    'secYolcu',    'btnTabYolcu',    yolculariYukle],
+            ];
+            for (const [ad, secId, btnId, yukleFn] of sekmeler) {
+                const aktif = tab === ad;
+                document.getElementById(secId).classList.toggle('hidden', !aktif);
+                document.getElementById(btnId).className = `px-4 py-2 rounded font-medium text-sm ${aktif ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 shadow'}`;
+                if (aktif) yukleFn();
+            }
+        }
+
+        // --- SEFER YÖNETİM ---
+        // Seferleri, güzergâhları ve otobüs seçeneklerini yükleyip tabloyu doldurur
+        async function seferleriYukle() {
+            const res = await fetch('api.php?islem=yonetim_seferler');
+            const json = await res.json();
+            seferCache = json.seferler;
+
+            document.getElementById('s_guzergah').innerHTML = json.guzergahlar
+                .map(g => `<option value="${g.guzergah_id}">${esc(g.kod)} — ${esc(g.ad)}</option>`).join('');
+            document.getElementById('s_otobus').innerHTML = json.otobusler
+                .map(o => `<option value="${o.otobus_id}">${esc(o.plaka)} (${esc(o.durum)})</option>`).join('');
+
+            document.getElementById('seferGovde').innerHTML = seferCache.map(s => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono">#${s.sefer_id}</td>
+                    <td class="px-4 py-3 font-medium">${esc(s.guzergah_kod)}</td>
+                    <td class="px-4 py-3">${esc(s.plaka)}</td>
+                    <td class="px-4 py-3 text-xs"><div>${esc(s.kalkis_zamani)}</div><div class="text-slate-500">${esc(s.varis_zamani)}</div></td>
+                    <td class="px-4 py-3">${esc(s.durum)}</td>
+                    <td class="px-4 py-3">${Number(s.ucret).toFixed(2)} TL</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <button onclick="seferDuzenle(${s.sefer_id})" class="text-blue-600 hover:underline mr-3">Düzenle</button>
+                        <button onclick="seferSil(${s.sefer_id})" class="text-red-600 hover:underline">Sil</button>
+                    </td>
+                </tr>`).join('');
+        }
+
+        // Seçilen seferi düzenleme modunda forma yükler
+        function seferDuzenle(id) {
+            const s = seferCache.find(x => Number(x.sefer_id) === id);
+            if (!s) return;
+            document.getElementById('s_id').value = s.sefer_id;
+            document.getElementById('s_guzergah').value = s.guzergah_id;
+            document.getElementById('s_otobus').value = s.otobus_id;
+            document.getElementById('s_ucret').value = s.ucret;
+            document.getElementById('s_kalkis').value = s.kalkis_zamani.slice(0, 16).replace(' ', 'T');
+            document.getElementById('s_varis').value = s.varis_zamani.slice(0, 16).replace(' ', 'T');
+            document.getElementById('s_durum').value = s.durum;
+            document.getElementById('seferFormBaslik').textContent = 'Sefer Güncelle';
+            document.getElementById('seferKaydetBtn').textContent = 'Güncelle';
+            document.getElementById('seferIptalBtn').classList.remove('hidden');
+        }
+
+        // Sefer formunu yeni kayıt moduna sıfırlar
+        function seferFormSifirla() {
+            document.getElementById('seferForm').reset();
+            document.getElementById('s_id').value = '';
+            document.getElementById('seferFormBaslik').textContent = 'Yeni Sefer Ekle';
+            document.getElementById('seferKaydetBtn').textContent = 'Sefer Ekle';
+            document.getElementById('seferIptalBtn').classList.add('hidden');
+        }
+
+        // Sefer ekleme veya güncelleme formunu API'ye gönderir
+        document.getElementById('seferForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('s_id').value;
+            const res = await fetch(`api.php?islem=${id ? 'sefer_guncelle' : 'sefer_ekle'}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sefer_id: Number(id),
+                    guzergah_id: Number(document.getElementById('s_guzergah').value),
+                    otobus_id: Number(document.getElementById('s_otobus').value),
+                    ucret: Number(document.getElementById('s_ucret').value),
+                    kalkis_zamani: document.getElementById('s_kalkis').value,
+                    varis_zamani: document.getElementById('s_varis').value,
+                    durum: document.getElementById('s_durum').value
+                })
+            });
+            const json = await res.json();
+            if (!json.ok) { mesajGoster('hata', json.hata); return; }
+            mesajGoster('ok', json.mesaj);
+            seferFormSifirla();
+            // İlk açılışta varsayılan Sefer Yönetimi sekmesini yükle
+        seferleriYukle();
+        });
+
+        // Onay aldıktan sonra seçilen seferi siler
+        async function seferSil(id) {
+            if (!confirm('Bu seferi silmek istediğinize emin misiniz?')) return;
+            const res = await fetch('api.php?islem=sefer_sil', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sefer_id: id })
+            });
+            const json = await res.json();
+            if (!json.ok) { mesajGoster('hata', json.hata); return; }
+            mesajGoster('ok', json.mesaj);
+            // İlk açılışta varsayılan Sefer Yönetimi sekmesini yükle
+        seferleriYukle();
+        }
+
+        // --- GÜZERGÂH YÖNETİM ---
+        // Güzergâh listesini ve durak şehir seçeneklerini yükler
+        async function guzergahlariYukle() {
+            const res = await fetch('api.php?islem=yonetim_guzergahlar');
+            const json = await res.json();
+            guzergahCache = json.guzergahlar;
+
+            const sehirOps = json.sehirler
+                .map(s => `<option value="${s.sehir_id}">${String(s.sehir_id).padStart(2, '0')} - ${esc(s.ad)}</option>`).join('');
+            document.getElementById('g_kalkis').innerHTML = sehirOps;
+            document.getElementById('g_varis').innerHTML  = sehirOps;
+            document.getElementById('g_ara1').innerHTML   = '<option value="">Ara Durak Yok</option>' + sehirOps;
+            document.getElementById('g_ara2').innerHTML   = '<option value="">Ara Durak Yok</option>' + sehirOps;
+
+            document.getElementById('guzergahGovde').innerHTML = guzergahCache.map(g => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-semibold">${esc(g.kod)}</td>
+                    <td class="px-4 py-3">${esc(g.ad)}</td>
+                    <td class="px-4 py-3 text-xs">${esc(g.durak_ozet)}</td>
+                    <td class="px-4 py-3">${g.durak_sayisi} durak</td>
+                    <td class="px-4 py-3">${g.toplam_sure ?? 0} dk</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <button onclick="guzergahDuzenle(${g.guzergah_id})" class="text-blue-600 hover:underline mr-3">Düzenle</button>
+                        <button onclick="guzergahSil(${g.guzergah_id})" class="text-red-600 hover:underline">Sil</button>
+                    </td>
+                </tr>`).join('');
+        }
+
+        // Seçilen güzergâhı düzenleme modunda forma yükler
+        function guzergahDuzenle(id) {
+            const g = guzergahCache.find(x => Number(x.guzergah_id) === id);
+            if (!g) return;
+            document.getElementById('g_id').value     = g.guzergah_id;
+            document.getElementById('g_kod').value    = g.kod;
+            document.getElementById('g_ad').value     = g.ad;
+            document.getElementById('g_kalkis').value = g.kalkis_sehir_id ?? '';
+            document.getElementById('g_ara1').value   = g.ara_sehir_1_id ?? '';
+            document.getElementById('g_ara2').value   = g.ara_sehir_2_id ?? '';
+            document.getElementById('g_varis').value  = g.varis_sehir_id ?? '';
+            document.getElementById('g_sure').value   = g.toplam_sure ?? 240;
+            document.getElementById('guzergahFormBaslik').textContent = 'Güzergâh Güncelle';
+            document.getElementById('guzergahKaydetBtn').textContent = 'Güncelle';
+            document.getElementById('guzergahIptalBtn').classList.remove('hidden');
+        }
+
+        // Güzergâh formunu yeni kayıt moduna sıfırlar
+        function guzergahFormSifirla() {
+            document.getElementById('guzergahForm').reset();
+            document.getElementById('g_id').value = '';
+            document.getElementById('guzergahFormBaslik').textContent = 'Yeni Güzergâh Ekle';
+            document.getElementById('guzergahKaydetBtn').textContent = 'Güzergâh Ekle';
+            document.getElementById('guzergahIptalBtn').classList.add('hidden');
+        }
+
+        // Güzergâh ekleme veya güncelleme formunu API'ye gönderir
+        document.getElementById('guzergahForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('g_id').value;
+            const res = await fetch(`api.php?islem=${id ? 'guzergah_guncelle' : 'guzergah_ekle'}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    guzergah_id: Number(id),
+                    kod: document.getElementById('g_kod').value,
+                    ad: document.getElementById('g_ad').value,
+                    kalkis_sehir_id: Number(document.getElementById('g_kalkis').value),
+                    ara_sehir_1_id: document.getElementById('g_ara1').value || null,
+                    ara_sehir_2_id: document.getElementById('g_ara2').value || null,
+                    varis_sehir_id: Number(document.getElementById('g_varis').value),
+                    toplam_sure: Number(document.getElementById('g_sure').value)
+                })
+            });
+            const json = await res.json();
+            if (!json.ok) { mesajGoster('hata', json.hata); return; }
+            mesajGoster('ok', json.mesaj);
+            guzergahFormSifirla();
+            guzergahlariYukle();
+        });
+
+        // Onay aldıktan sonra seçilen güzergâhı siler
+        async function guzergahSil(id) {
+            if (!confirm('Bu güzergâhı silmek istediğinize emin misiniz?')) return;
+            const res = await fetch('api.php?islem=guzergah_sil', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ guzergah_id: id })
+            });
+            const json = await res.json();
+            if (!json.ok) { mesajGoster('hata', json.hata); return; }
+            mesajGoster('ok', json.mesaj);
+            guzergahlariYukle();
+        }
+
+        // --- OTOBÜS YÖNETİM ---
+        // Otobüs modellerini ve kayıtlı otobüs listesini yükler
+        async function otobusleriYukle() {
+            const res = await fetch('api.php?islem=yonetim_otobusler');
+            const json = await res.json();
+            otobusCache = json.otobusler;
+
+            document.getElementById('o_model').innerHTML = json.modeller
+                .map(m => `<option value="${m.model_id}">${esc(m.marka)} ${esc(m.model)} (${m.koltuk_sayisi} koltuk)</option>`).join('');
+
+            document.getElementById('otobusGovde').innerHTML = otobusCache.map(o => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-semibold">${esc(o.plaka)}</td>
+                    <td class="px-4 py-3">${esc(o.marka)} ${esc(o.model)}</td>
+                    <td class="px-4 py-3">${o.koltuk_sayisi}</td>
+                    <td class="px-4 py-3">${o.yil}</td>
+                    <td class="px-4 py-3">${esc(o.durum)}</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <button onclick="otobusDuzenle(${o.otobus_id})" class="text-blue-600 hover:underline mr-3">Düzenle</button>
+                        <button onclick="otobusSil(${o.otobus_id})" class="text-red-600 hover:underline">Sil</button>
+                    </td>
+                </tr>`).join('');
+        }
+
+        // Seçilen otobüsü düzenleme modunda forma yükler
+        function otobusDuzenle(id) {
+            const o = otobusCache.find(x => Number(x.otobus_id) === id);
+            if (!o) return;
+            document.getElementById('o_id').value = o.otobus_id;
+            document.getElementById('o_model').value = o.model_id;
+            document.getElementById('o_plaka').value = o.plaka;
+            document.getElementById('o_yil').value = o.yil;
+            document.getElementById('o_durum').value = o.durum;
+            document.getElementById('otobusFormBaslik').textContent = 'Otobüs Güncelle';
+            document.getElementById('otobusKaydetBtn').textContent = 'Güncelle';
+            document.getElementById('otobusIptalBtn').classList.remove('hidden');
+        }
+
+        // Otobüs formunu yeni kayıt moduna sıfırlar
+        function otobusFormSifirla() {
+            document.getElementById('otobusForm').reset();
+            document.getElementById('o_id').value = '';
+            document.getElementById('otobusFormBaslik').textContent = 'Yeni Otobüs Ekle';
+            document.getElementById('otobusKaydetBtn').textContent = 'Otobüs Ekle';
+            document.getElementById('otobusIptalBtn').classList.add('hidden');
+        }
+
+        // Otobüs ekleme veya güncelleme formunu API'ye gönderir
+        document.getElementById('otobusForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('o_id').value;
+            const res = await fetch(`api.php?islem=${id ? 'otobus_guncelle' : 'otobus_ekle'}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    otobus_id: Number(id),
+                    model_id: Number(document.getElementById('o_model').value),
+                    plaka: document.getElementById('o_plaka').value,
+                    yil: Number(document.getElementById('o_yil').value),
+                    durum: document.getElementById('o_durum').value
+                })
+            });
+            const json = await res.json();
+            if (!json.ok) { mesajGoster('hata', json.hata); return; }
+            mesajGoster('ok', json.mesaj);
+            otobusFormSifirla();
+            otobusleriYukle();
+        });
+
+        // Onay aldıktan sonra seçilen otobüsü siler
+        async function otobusSil(id) {
+            if (!confirm('Bu otobüsü silmek istediğinize emin misiniz?')) return;
+            const res = await fetch('api.php?islem=otobus_sil', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ otobus_id: id })
+            });
+            const json = await res.json();
+            if (!json.ok) { mesajGoster('hata', json.hata); return; }
+            mesajGoster('ok', json.mesaj);
+            otobusleriYukle();
+        }
+
+        // --- YOLCU YÖNETİM ---
+        // Kayıtlı yolcuları yükleyip tabloyu doldurur
+        async function yolculariYukle() {
+            const res = await fetch('api.php?islem=yonetim_yolcular');
+            const json = await res.json();
+            yolcuCache = json.veri;
+
+            document.getElementById('yolcuGovde').innerHTML = yolcuCache.map(y => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3">${esc(y.tc_no)}</td>
+                    <td class="px-4 py-3 font-medium">${esc(y.ad)} ${esc(y.soyad)}</td>
+                    <td class="px-4 py-3">${esc(y.cinsiyet)}</td>
+                    <td class="px-4 py-3 text-xs"><div>${esc(y.eposta)}</div><div class="text-slate-500">${esc(y.telefon)}</div></td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <button onclick="yolcuDuzenle(${y.kisi_id})" class="text-blue-600 hover:underline mr-3">Düzenle</button>
+                        <button onclick="yolcuSil(${y.kisi_id})" class="text-red-600 hover:underline">Sil</button>
+                    </td>
+                </tr>`).join('');
+        }
+
+        // Seçilen yolcuyu düzenleme modunda forma yükler
+        function yolcuDuzenle(id) {
+            const y = yolcuCache.find(x => Number(x.kisi_id) === id);
+            if (!y) return;
+            document.getElementById('y_id').value = y.kisi_id;
+            document.getElementById('y_tc').value = y.tc_no;
+            document.getElementById('y_ad').value = y.ad;
+            document.getElementById('y_soyad').value = y.soyad;
+            document.getElementById('y_eposta').value = y.eposta;
+            document.getElementById('y_tel').value = y.telefon;
+            document.getElementById('y_cinsiyet').value = y.cinsiyet;
+            document.getElementById('y_dogum').value = y.dogum_tarihi;
+            document.getElementById('yolcuFormBaslik').textContent = 'Yolcu Güncelle';
+            document.getElementById('yolcuKaydetBtn').textContent = 'Güncelle';
+            document.getElementById('yolcuIptalBtn').classList.remove('hidden');
+        }
+
+        // Yolcu formunu yeni kayıt moduna sıfırlar
+        function yolcuFormSifirla() {
+            document.getElementById('yolcuForm').reset();
+            document.getElementById('y_id').value = '';
+            document.getElementById('yolcuFormBaslik').textContent = 'Yeni Yolcu Ekle';
+            document.getElementById('yolcuKaydetBtn').textContent = 'Yolcu Ekle';
+            document.getElementById('yolcuIptalBtn').classList.add('hidden');
+        }
+
+        // Yolcu ekleme veya güncelleme formunu API'ye gönderir
+        document.getElementById('yolcuForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('y_id').value;
+            const res = await fetch(`api.php?islem=${id ? 'yolcu_guncelle' : 'yolcu_ekle'}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    kisi_id: Number(id),
+                    tc_no: document.getElementById('y_tc').value,
+                    ad: document.getElementById('y_ad').value,
+                    soyad: document.getElementById('y_soyad').value,
+                    eposta: document.getElementById('y_eposta').value,
+                    telefon: document.getElementById('y_tel').value,
+                    cinsiyet: document.getElementById('y_cinsiyet').value,
+                    dogum_tarihi: document.getElementById('y_dogum').value
+                })
+            });
+            const json = await res.json();
+            if (!json.ok) { mesajGoster('hata', json.hata); return; }
+            mesajGoster('ok', json.mesaj);
+            yolcuFormSifirla();
+            yolculariYukle();
+        });
+
+        // Onay aldıktan sonra seçilen yolcuyu siler
+        async function yolcuSil(id) {
+            if (!confirm('Bu yolcuyu silmek istediğinize emin misiniz?')) return;
+            const res = await fetch('api.php?islem=yolcu_sil', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ kisi_id: id })
+            });
+            const json = await res.json();
+            if (!json.ok) { mesajGoster('hata', json.hata); return; }
+            mesajGoster('ok', json.mesaj);
+            yolculariYukle();
+        }
+
+        // İlk açılışta varsayılan Sefer Yönetimi sekmesini yükle
+        seferleriYukle();
+    </script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biletler ve İptal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+    <!-- Üst Gezinme Menüsü -->
+    <nav class="bg-slate-900 text-white shadow mb-6">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <a href="index.html" class="text-lg font-bold">Otobüs Bilet Sistemi</a>
+            <div class="flex gap-2 text-sm">
+                <a href="index.html" class="text-slate-300 hover:bg-slate-800 px-3 py-1.5 rounded">Sefer Ara</a>
+                <a href="biletler.html" class="bg-blue-600 text-white px-3 py-1.5 rounded font-medium">Biletler & İptal</a>
+                <a href="yonetim.html" class="text-slate-300 hover:bg-slate-800 px-3 py-1.5 rounded">Yönetim</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4 pb-12">
+        <h1 class="text-xl font-bold mb-4">Biletler ve İptal İşlemleri</h1>
+
+        <!-- İşlem Bildirim Kutuları -->
+        <div id="basariKutusu" class="hidden bg-emerald-100 border border-emerald-300 text-emerald-800 px-4 py-3 rounded mb-6"></div>
+        <div id="hataKutusu" class="hidden bg-red-100 border border-red-300 text-red-800 px-4 py-3 rounded mb-6"></div>
+
+        <!-- Bilet Listesi Tablosu -->
+        <div class="bg-white rounded-lg shadow overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 border-b text-slate-600 uppercase text-xs">
+                    <tr>
+                        <th class="px-4 py-3">Bilet / Rez</th>
+                        <th class="px-4 py-3">Yolcu</th>
+                        <th class="px-4 py-3">Sefer & Koltuk</th>
+                        <th class="px-4 py-3">Durum</th>
+                        <th class="px-4 py-3">Fiyat</th>
+                        <th class="px-4 py-3">İptal İşlemi / İade Bilgisi</th>
+                    </tr>
+                </thead>
+                <tbody id="biletGovde" class="divide-y"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <script>
+        // Metinlerdeki özel HTML karakterlerini kaçırır
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+        // Tüm biletleri API'den getirir ve durum rozetlerini oluşturur
+        async function biletleriYukle() {
+            const res = await fetch('api.php?islem=biletler');
+            const json = await res.json();
+            const govde = document.getElementById('biletGovde');
+
+            govde.innerHTML = json.veri.map(b => {
+                const rozet = b.durum === 'SATILDI'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : b.durum === 'REZERVE'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-red-100 text-red-800';
+
+                const islemHtml = b.durum !== 'IPTAL'
+                    ? `<form class="flex gap-2" onsubmit="iptalEt(event, ${b.bilet_id})">
+                           <input type="text" name="neden" required placeholder="İptal nedeni..." class="border rounded px-2 py-1 text-xs w-44">
+                           <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-xs font-medium">İptal Et</button>
+                       </form>`
+                    : `<div class="text-xs text-slate-600">
+                           <div><strong>İade:</strong> ${Number(b.iade_tutari ?? 0).toFixed(2)} TL</div>
+                           <div><strong>Neden:</strong> ${esc(b.neden)}</div>
+                       </div>`;
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-mono">#${b.bilet_id} <span class="text-slate-400">(Rez #${b.rezervasyon_id})</span></td>
+                        <td class="px-4 py-3">${esc(b.yolcu_ad)} (${esc(b.cinsiyet)})</td>
+                        <td class="px-4 py-3">
+                            <div class="font-medium">${esc(b.guzergah_kod)} · Koltuk ${esc(b.koltuk_no)}</div>
+                            <div class="text-xs text-slate-500">${esc(b.kalkis_zamani)}</div>
+                        </td>
+                        <td class="px-4 py-3"><span class="px-2 py-1 rounded text-xs font-semibold ${rozet}">${esc(b.durum)}</span></td>
+                        <td class="px-4 py-3 font-medium">${Number(b.fiyat).toFixed(2)} TL</td>
+                        <td class="px-4 py-3">${islemHtml}</td>
+                    </tr>`;
+            }).join('');
+        }
+
+        // Seçilen bileti iptal eder, iade tutarını gösterir ve listeyi yeniler
+        async function iptalEt(e, biletId) {
+            e.preventDefault();
+            const basari = document.getElementById('basariKutusu');
+            const hata = document.getElementById('hataKutusu');
+            basari.classList.add('hidden');
+            hata.classList.add('hidden');
+
+            const neden = e.target.querySelector('input[name="neden"]').value;
+            const res = await fetch('api.php?islem=bilet_iptal', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ bilet_id: biletId, neden })
+            });
+            const json = await res.json();
+
+            if (!json.ok) {
+                hata.textContent = 'Hata: ' + json.hata;
+                hata.classList.remove('hidden');
+                return;
+            }
+
+            const v = json.veri;
+            basari.textContent = `Bilet #${v.iptal_edilen_bilet_id} iptal edildi. İade Oranı: %${v.iade_orani_yuzde} | İade Tutarı: ${Number(v.iade_tutari).toFixed(2)} TL`;
+            basari.classList.remove('hidden');
+            // Sayfa yüklendiğinde bilet listesini getir
+        biletleriYukle();
+        }
+
+        // Sayfa yüklendiğinde bilet listesini getir
+        biletleriYukle();
+    </script>
+</body>
+</html>

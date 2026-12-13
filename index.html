@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sefer Arama</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+    <!-- Üst Gezinme Menüsü -->
+    <nav class="bg-slate-900 text-white shadow mb-6">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <a href="index.html" class="text-lg font-bold">Otobüs Bilet Sistemi</a>
+            <div class="flex gap-2 text-sm">
+                <a href="index.html" class="bg-blue-600 text-white px-3 py-1.5 rounded font-medium">Sefer Ara</a>
+                <a href="biletler.html" class="text-slate-300 hover:bg-slate-800 px-3 py-1.5 rounded">Biletler & İptal</a>
+                <a href="yonetim.html" class="text-slate-300 hover:bg-slate-800 px-3 py-1.5 rounded">Yönetim</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4 pb-12">
+        <!-- Sefer Arama Formu -->
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+            <h1 class="text-xl font-bold mb-1">Sefer Ara</h1>
+            <p class="text-xs text-slate-500 mb-4">Kalkış, varış veya tarihi boş bırakarak ilgili tüm seferleri listeleyebilirsiniz.</p>
+            <form id="aramaForm" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Kalkış Şehri</label>
+                    <select id="kalkis" class="w-full border rounded px-3 py-2 bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Varış Şehri</label>
+                    <select id="varis" class="w-full border rounded px-3 py-2 bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Tarih</label>
+                    <input type="date" id="tarih" value="2026-12-20" class="w-full border rounded px-3 py-2">
+                </div>
+                <div class="flex gap-2">
+                    <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded">
+                        Seferleri Listele
+                    </button>
+                    <button type="button" onclick="filtreTemizle()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-2 rounded text-sm">
+                        Tümü
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Hata ve Arama Sonuç Alanı -->
+        <div id="hataKutusu" class="hidden bg-red-100 border border-red-300 text-red-800 px-4 py-3 rounded mb-6"></div>
+        <div id="sonucAlani" class="bg-white rounded-lg shadow overflow-x-auto hidden"></div>
+    </main>
+
+    <script>
+        // XSS riskini önlemek için metinlerdeki özel HTML karakterlerini kaçırır
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+        // Şehir listesini API'den çekip kalkış ve varış seçim kutularını doldurur
+        async function sehirleriYukle() {
+            const res = await fetch('api.php?islem=sehirler');
+            const json = await res.json();
+            const secenekler = '<option value="">Tümü (Seçilmedi)</option>' +
+                json.veri.map(s => `<option value="${s.sehir_id}">${String(s.sehir_id).padStart(2, '0')} - ${esc(s.ad)}</option>`).join('');
+            document.getElementById('kalkis').innerHTML = secenekler;
+            document.getElementById('varis').innerHTML = secenekler;
+        }
+
+        // Seçilen kalkış, varış ve tarih filtrelerine göre seferleri sorgular ve tabloyu oluşturur
+        async function seferleriGetir() {
+            const hataKutusu = document.getElementById('hataKutusu');
+            const sonucAlani = document.getElementById('sonucAlani');
+            hataKutusu.classList.add('hidden');
+            sonucAlani.classList.add('hidden');
+
+            const params = new URLSearchParams({
+                islem: 'sefer_ara',
+                kalkis: document.getElementById('kalkis').value,
+                varis: document.getElementById('varis').value,
+                tarih: document.getElementById('tarih').value
+            });
+
+            const res = await fetch('api.php?' + params.toString());
+            const json = await res.json();
+
+            if (!json.ok) {
+                hataKutusu.textContent = json.hata;
+                hataKutusu.classList.remove('hidden');
+                return;
+            }
+
+            sonucAlani.classList.remove('hidden');
+            if (!json.veri.length) {
+                sonucAlani.innerHTML = '<p class="p-6 text-slate-500">Seçilen kriterlere uygun planlı sefer bulunamadı.</p>';
+                return;
+            }
+
+            sonucAlani.innerHTML = `
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 border-b text-slate-600 uppercase text-xs">
+                        <tr>
+                            <th class="px-4 py-3">Güzergâh</th>
+                            <th class="px-4 py-3">Kalkış / Varış</th>
+                            <th class="px-4 py-3">Otobüs</th>
+                            <th class="px-4 py-3">Boş Koltuk</th>
+                            <th class="px-4 py-3">Ücret</th>
+                            <th class="px-4 py-3 text-right">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        ${json.veri.map(sf => `
+                            <tr class="hover:bg-slate-50">
+                                <td class="px-4 py-3">
+                                    <div class="font-semibold">${esc(sf.guzergah_kod)}</div>
+                                    <div class="text-xs text-slate-500">${esc(sf.guzergah_ad)}</div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div><strong>${esc(sf.kalkis_sehir)}:</strong> ${esc(sf.kalkis_zamani)}</div>
+                                    <div><strong>${esc(sf.varis_sehir)}:</strong> ${esc(sf.varis_zamani)}</div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div>${esc(sf.otobus_plaka)}</div>
+                                    <div class="text-xs text-slate-500">${esc(sf.otobus_model)}</div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 font-medium">${sf.bos_koltuk_sayisi}</span>
+                                </td>
+                                <td class="px-4 py-3 font-semibold">${Number(sf.ucret).toFixed(2)} TL</td>
+                                <td class="px-4 py-3 text-right">
+                                    <a href="koltuklar.html?sefer_id=${sf.sefer_id}"
+                                       class="inline-block bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-xs font-medium">
+                                        Koltuk Seç →
+                                    </a>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>`;
+        }
+
+        // Tüm arama filtrelerini temizleyip seferleri yeniden listeler
+        function filtreTemizle() {
+            document.getElementById('kalkis').value = '';
+            document.getElementById('varis').value = '';
+            document.getElementById('tarih').value = '';
+            seferleriGetir();
+        }
+
+        // Arama formu gönderildiğinde sayfa yenilemesini engelleyip sonuçları getir
+        document.getElementById('aramaForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            seferleriGetir();
+        });
+
+        // Sayfa açılışında önce şehirleri yükle, ardından varsayılan sefer listesini getir
+        sehirleriYukle().then(seferleriGetir);
+    </script>
+</body>
+</html>
